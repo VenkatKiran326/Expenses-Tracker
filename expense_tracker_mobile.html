@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Expense Tracker (Mobile)</title>
+  <style>
+    :root{
+      --bg:#0f1724; /* deep navy */
+      --card:#0b1220;
+      --muted:#94a3b8;
+      --accent:#06b6d4; /* teal */
+      --accent-2:#7c3aed; /* purple */
+      --income:#16a34a;
+      --expense:#ef4444;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    /* MOBILE FIRST LAYOUT */
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#071020);color:#e6eef8}
+    .app{max-width:520px;margin:0 auto;padding:18px 14px 90px}
+
+    header{display:flex;align-items:center;gap:12px}
+    .brand{display:flex;flex-direction:column}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:0;font-size:12px;color:var(--muted)}
+
+    .card{background:linear-gradient(180deg,var(--card),rgba(10,14,20,0.6));border-radius:14px;padding:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);backdrop-filter:blur(6px);}
+
+    .summary{display:flex;gap:10px;margin-top:14px}
+    .summary .tile{flex:1;padding:12px;border-radius:10px;background:var(--glass);display:flex;flex-direction:column}
+    .tile .label{font-size:12px;color:var(--muted)}
+    .tile .value{font-weight:700;font-size:16px;margin-top:6px}
+
+    .controls{display:flex;gap:8px;margin-top:12px}
+    .controls select,.controls button{flex:1;padding:10px;border-radius:10px;border:0;background:#07182a;color:inherit}
+    .controls button{background:linear-gradient(90deg,var(--accent),var(--accent-2));font-weight:600}
+
+    form.add{display:flex;gap:8px;margin-top:14px}
+    .add .left{flex:2}
+    .add .right{flex:1}
+    input[type=text],input[type=number],input[type=date],select{width:100%;padding:10px;border-radius:10px;border:0;background:#07182a;color:inherit}
+    .row{display:flex;gap:8px}
+
+    .transactions{margin-top:14px}
+    .transactions h2{margin:0 0 8px 0;font-size:14px}
+    .list{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto;padding-right:6px}
+    .tx{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02)}
+    .tx .meta{display:flex;gap:8px;align-items:center}
+    .dot{width:10px;height:10px;border-radius:50%}
+    .desc{font-size:13px}
+    .amt{font-weight:700}
+    .muted{font-size:12px;color:var(--muted)}
+
+    .actions{display:flex;gap:8px;margin-top:12px}
+    .btn{flex:1;padding:10px;border-radius:10px;border:0;background:#07182a;color:inherit}
+
+    footer{position:fixed;left:0;right:0;bottom:0;padding:10px;background:linear-gradient(90deg,rgba(2,6,23,0.6),rgba(2,6,23,0.75));backdrop-filter:blur(6px);display:flex;justify-content:center}
+    .open-source{font-size:12px;color:var(--muted)}
+
+    /* small touches */
+    .small{font-size:12px}
+    .empty{opacity:0.8;color:var(--muted);padding:18px;text-align:center}
+
+    @media(min-width:720px){
+      .app{padding:28px}
+      h1{font-size:20px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700">ET</div>
+      <div class="brand">
+        <h1>Expense Tracker</h1>
+        <p class="lead">Simple, private — data stored on your phone.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="small" style="color:var(--muted)">Selected month</div>
+          <div style="font-weight:700;margin-top:6px" id="monthLabel"></div>
+        </div>
+        <div style="text-align:right">
+          <div class="small" style="color:var(--muted)">Net this month</div>
+          <div id="netAmt" style="font-weight:800;font-size:18px;margin-top:6px">₹0</div>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="tile">
+          <div class="label">Total Income</div>
+          <div class="value" id="totalIncome">₹0</div>
+        </div>
+        <div class="tile">
+          <div class="label">Total Expenses</div>
+          <div class="value" id="totalExpense">₹0</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <select id="monthPicker" aria-label="Choose month"></select>
+        <button id="addQuickBtn">Add</button>
+      </div>
+
+      <form class="add" id="addForm" onsubmit="return false;" style="margin-top:12px">
+        <div class="left">
+          <input id="desc" type="text" placeholder="Description (eg. Salary / Groceries)" required />
+          <div class="row" style="margin-top:8px">
+            <input id="date" type="date" required />
+            <select id="type">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+        </div>
+        <div class="right" style="display:flex;flex-direction:column;gap:8px">
+          <input id="amount" type="number" step="0.01" placeholder="₹0" required />
+          <button id="saveBtn" class="btn" style="background:linear-gradient(90deg,var(--accent),var(--accent-2));font-weight:700">Save</button>
+        </div>
+      </form>
+
+      <div class="transactions">
+        <h2>Transactions</h2>
+        <div class="list" id="txList">
+          <!-- transactions injected here -->
+        </div>
+        <div id="emptyMessage" class="empty">No transactions yet for this month. Add your first transaction.</div>
+      </div>
+
+      <div class="actions">
+        <button id="exportBtn" class="btn">Export JSON</button>
+        <button id="clearBtn" class="btn">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="open-source">Local only • No servers • Works offline</div>
+  </footer>
+
+  <script>
+    // Simple mobile-first expense tracker using localStorage
+    (function(){
+      const STORAGE_KEY = 'expenseTracker_transactions_v1';
+      let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+      // DOM refs
+      const monthPicker = document.getElementById('monthPicker');
+      const monthLabel = document.getElementById('monthLabel');
+      const totalIncomeEl = document.getElementById('totalIncome');
+      const totalExpenseEl = document.getElementById('totalExpense');
+      const netAmtEl = document.getElementById('netAmt');
+      const txList = document.getElementById('txList');
+      const emptyMessage = document.getElementById('emptyMessage');
+
+      const descInput = document.getElementById('desc');
+      const dateInput = document.getElementById('date');
+      const typeInput = document.getElementById('type');
+      const amountInput = document.getElementById('amount');
+      const saveBtn = document.getElementById('saveBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const addQuickBtn = document.getElementById('addQuickBtn');
+
+      // helpers
+      function formatCurrency(n){
+        const sign = n < 0 ? '-' : '';
+        const v = Math.abs(Number(n)||0).toFixed(2);
+        return sign + '₹' + v.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      function startOfMonthKey(date){
+        const d = new Date(date);
+        return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+      }
+
+      function niceMonthLabel(ym){
+        const [y,m] = ym.split('-');
+        const date = new Date(Number(y), Number(m)-1, 1);
+        return date.toLocaleString(undefined,{month:'long',year:'numeric'});
+      }
+
+      // populate month picker with +/-6 months from current
+      function populateMonthPicker(){
+        const now = new Date();
+        const months = [];
+        for(let i=-6;i<=6;i++){
+          const d = new Date(now.getFullYear(), now.getMonth()+i, 1);
+          const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+          months.push({key,label:niceMonthLabel(key)});
+        }
+        monthPicker.innerHTML = months.map(m=>`<option value="${m.key}">${m.label}</option>`).join('');
+        const selected = startOfMonthKey(now);
+        monthPicker.value = selected;
+        monthLabel.textContent = niceMonthLabel(selected);
+      }
+
+      function saveAll(){
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      }
+
+      function addTransaction(tx){
+        tx.id = cryptoRandomId();
+        transactions.push(tx);
+        saveAll();
+        render();
+      }
+
+      function removeTransaction(id){
+        transactions = transactions.filter(t=>t.id!==id);
+        saveAll();
+        render();
+      }
+
+      function cryptoRandomId(){
+        // short random id
+        return 'id-' + Math.random().toString(36).slice(2,9);
+      }
+
+      function render(){
+        const selectedMonth = monthPicker.value;
+        monthLabel.textContent = niceMonthLabel(selectedMonth);
+        const [sy,sm] = selectedMonth.split('-');
+
+        const filtered = transactions.filter(t=>{
+          const d = new Date(t.date);
+          return d.getFullYear()==Number(sy) && (d.getMonth()+1)==Number(sm);
+        }).sort((a,b)=> new Date(b.date)-new Date(a.date));
+
+        let income = 0, expense=0;
+        txList.innerHTML = '';
+        if(filtered.length===0){
+          emptyMessage.style.display = 'block';
+        } else {
+          emptyMessage.style.display = 'none';
+          filtered.forEach(t=>{
+            const el = document.createElement('div');
+            el.className = 'tx';
+            const color = t.type==='income' ? 'var(--income)' : 'var(--expense)';
+            const dateStr = new Date(t.date).toLocaleDateString();
+            const amt = Number(t.amount);
+            if(t.type==='income') income += amt; else expense += amt;
+
+            el.innerHTML = `
+              <div class="meta">
+                <div class="dot" style="background:${color}"></div>
+                <div>
+                  <div class="desc">${escapeHtml(t.description || '')}</div>
+                  <div class="muted">${dateStr}</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="amt" style="color:${t.type==='income'?'var(--income)':'var(--expense)'}">${t.type==='income'?'+':''}${formatCurrency(amt)}</div>
+                <button data-id="${t.id}" aria-label="Delete" style="border:0;background:transparent;color:var(--muted);font-weight:700">✕</button>
+              </div>
+            `;
+            el.querySelector('button').addEventListener('click',()=>{
+              if(confirm('Delete this transaction?')) removeTransaction(t.id);
+            });
+            txList.appendChild(el);
+          });
+        }
+
+        totalIncomeEl.textContent = formatCurrency(income);
+        totalExpenseEl.textContent = formatCurrency(expense);
+        const net = income - expense;
+        netAmtEl.textContent = (net>=0?'+':'') + formatCurrency(net);
+        netAmtEl.style.color = net>=0 ? 'var(--income)' : 'var(--expense)';
+      }
+
+      function escapeHtml(s){
+        return String(s).replace(/[&<>"']/g, function(c){
+          return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c];
+        });
+      }
+
+      // event handlers
+      saveBtn.addEventListener('click', ()=>{
+        const desc = descInput.value.trim();
+        const date = dateInput.value;
+        const type = typeInput.value;
+        const amount = parseFloat(amountInput.value);
+        if(!desc || !date || !amount){
+          alert('Please fill all fields (amount must be > 0)');
+          return;
+        }
+        if(amount <= 0){ alert('Amount must be greater than zero'); return; }
+        addTransaction({description:desc,date:type==='income'?date:date,type,amount:Math.abs(amount)});
+        // reset small fields
+        descInput.value = '';
+        amountInput.value = '';
+        // keep date as is
+      });
+
+      monthPicker.addEventListener('change', render);
+
+      clearBtn.addEventListener('click', ()=>{
+        if(confirm('Clear ALL transactions permanently?')){
+          transactions = [];
+          saveAll();
+          render();
+        }
+      });
+
+      exportBtn.addEventListener('click', ()=>{
+        const dataStr = JSON.stringify(transactions, null, 2);
+        const blob = new Blob([dataStr],{type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'expense-tracker-data.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      addQuickBtn.addEventListener('click', ()=>{
+        // focus description for quick add
+        descInput.focus();
+      });
+
+      // initialize default date to today
+      const today = new Date();
+      dateInput.value = today.toISOString().slice(0,10);
+
+      // init
+      populateMonthPicker();
+      render();
+
+      // expose for debugging (optional)
+      window.ET = {getAll:()=>transactions, add:addTransaction, remove:removeTransaction, save:saveAll};
+    })();
+  </script>
+</body>
+</html>
